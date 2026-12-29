@@ -54,8 +54,8 @@ const Receipt = (() => {
   let worker;
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('load')); document.head.append(s); });
   async function engine() {
-    if (!self.Tesseract) await script('vendor/tesseract.min.js');
-    const base = new URL('vendor/', document.baseURI).href;
+    if (!self.Tesseract) await script('tesseract.min.js');
+    const base = new URL('./', document.baseURI).href;
     const w = await Tesseract.createWorker('eng', 1, { workerPath: base + 'worker.min.js', workerBlobURL: false, corePath: base, langPath: base });
     await w.setParameters({ tessedit_pageseg_mode: '6' });
     return w;

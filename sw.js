@@ -1,7 +1,7 @@
 // Keeps the app working without internet. Change VERSION whenever files change.
-const VERSION = 'v1';
-const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'receipt.js', 'manifest.webmanifest', 'vendor/geist.woff2', 'icons/192.png', 'icons/180.png'];
-const HEAVY = ['vendor/tesseract.min.js', 'vendor/worker.min.js', 'vendor/eng.traineddata.gz'];
+const VERSION = 'v2';
+const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'receipt.js', 'manifest.webmanifest', 'geist.woff2', '192.png', '180.png'];
+const HEAVY = ['tesseract.min.js', 'worker.min.js', 'eng.traineddata.gz'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== VERSION && k !== 'vendor') await caches.delete(k);
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const vendor = u.pathname.includes('/vendor/');
+  const vendor = /\.(gz|woff2)$|(wasm|min)\.js$/.test(u.pathname);
   e.respondWith((async () => {
     const c = await caches.open(vendor ? 'vendor' : VERSION);
     if (vendor) { const hit = await caches.match(e.request); if (hit) return hit; }

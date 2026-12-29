@@ -9,7 +9,7 @@ A budget app that runs in the browser and installs on a phone. No account, no se
 ## Put it online with GitHub Pages
 
 1. On github.com, create a new **public** repository, for example `money`. (Free accounts can only use Pages with a public repository.)
-2. Open the repository, choose **uploading an existing file**, and drag in everything from this folder, including the `icons` and `vendor` folders. Press **Commit changes**.
+2. Open the repository, choose **uploading an existing file**, and drag in everything from this folder. Press **Commit changes**.
 3. Go to **Settings > Pages**. Under **Branch**, choose `main` and `/ (root)`, then **Save**.
 4. After a minute or two the app is at `https://YOUR-USERNAME.github.io/money/`.
 
@@ -28,4 +28,4 @@ When you change a file, also change `VERSION` in `sw.js` so phones pick up the n
 
 ## Parts made by others
 
-`vendor/` holds Tesseract.js and its English data (Apache 2.0) and the Geist font (SIL Open Font License).
+This folder includes Tesseract.js and its English data (Apache 2.0) and the Geist font (SIL Open Font License).
