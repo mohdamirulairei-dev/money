@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Weekly money tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="theme-color" content="#141517"><meta name="description" content="Track salary, commitments and weekly spending. Records stay on your own device."><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Money"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<style>
+@font-face{font-family:Geist;src:url(vendor/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#202226);--up:light-dark(#d6d8dd,#30333a);--ink:light-dark(#101113,#f3f4f5);--mut:light-dark(#565a61,#a7abb3);--line:light-dark(#c9ccd1,#383b41);--hot:#ff4f00;--hott:light-dark(#b83800,#ff8a55);--on:#101113;--bad:light-dark(#b00035,#ff7a93)}
+body{color-scheme:dark}:root[data-mode=light] body{color-scheme:light}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:18px;font-weight:500}h2{font-weight:500;font-size:34px;line-height:1.05;letter-spacing:-.02em}h3{font-weight:500;font-size:18px}b{font-weight:600}
+.mut{color:var(--mut)}.sm{font-size:14px}.late{color:var(--bad)!important}.hi{color:var(--hott)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;background:var(--up);border-radius:14px;padding:8px 16px;font-weight:600}
+button.go{background:var(--hot);color:var(--on)}button.txt{background:none;padding:8px}button:active{transform:scale(.97)}
+input,select{width:100%;min-height:50px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 14px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}label{display:block;font-size:14px;color:var(--mut)}label>input,label>select{margin-top:6px;font-size:16px;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}.card{background:var(--card);border-radius:22px;padding:20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr)}.side{display:none}main{width:100%;max-width:980px;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,4vw) calc(130px + env(safe-area-inset-bottom,0px))}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.dock{position:fixed;inset:auto 0 0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:end;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+.dock a,.dock button{display:grid;justify-items:center;gap:3px;font-size:13px;font-weight:500;color:var(--mut);text-decoration:none;background:none;padding:4px;min-height:48px;min-width:48px;border-radius:12px}
+.dock [aria-current]{color:var(--hott);font-weight:600}.dock .scan{color:var(--ink);font-weight:600}.dock .scan i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--hot);color:var(--on);margin-top:-34px;border:5px solid var(--bg);box-sizing:content-box}.dock .scan svg{width:26px;height:26px}
+@media(min-width:900px){.app{grid-template-columns:236px minmax(0,1fr)}.dock{display:none}main{padding-block:32px 80px}.side{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;padding:28px 16px 20px;border-right:1px solid var(--line)}.side h1{padding:0 12px 18px}.side a,.side .txt{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:14px;color:var(--mut);text-decoration:none;font-weight:500;text-align:left}.side a[aria-current]{background:var(--up);color:var(--ink)}.side a[aria-current] svg{color:var(--hott)}.side .go{display:flex;gap:10px;justify-content:center;align-items:center;margin:14px 0 auto;min-height:50px}}
+.ic{--c:#9aa0ab;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;background:color-mix(in srgb,var(--c) 18%,var(--card));color:light-dark(color-mix(in srgb,var(--c) 55%,#000),var(--c))}
+.list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:12px;align-items:center;min-height:64px;padding:8px 0}.list li+li{border-top:1px solid var(--line)}h3+.list{margin-top:6px}
+.nm{flex:1;overflow-wrap:anywhere}.nm small{display:block;color:var(--mut);font-size:14px;font-weight:400}.amt{white-space:nowrap;font-weight:600}
+.list button.ed{background:none;text-align:left;padding:2px 0;flex:1;border-radius:6px}
+.tick{appearance:none;width:30px;height:30px;min-height:0;flex:none;border:2px solid var(--mut);border-radius:50%;padding:0;margin:7px 0;background:none;cursor:pointer;display:grid;place-items:center}.tick:checked{background:var(--hot);border-color:var(--hot)}.tick:checked::after{content:"";width:7px;height:13px;border:solid var(--on);border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg)}
+li.done .nm b,li.done .amt{text-decoration:line-through;text-decoration-color:var(--hot);text-decoration-thickness:2px;color:var(--mut)}li.done .ic{opacity:.5}
+.bar{height:8px;background:var(--up);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c,var(--mut));border-radius:9px}.bar i.h{background:var(--hot)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.figs>div{font-size:14px;color:var(--mut);background:var(--card);border-radius:18px;padding:14px 16px}.figs b{display:block;font-size:20px;color:var(--ink);line-height:1.3;white-space:nowrap}.figs b.hi{color:var(--hott)}
+</style>
+<div class="app"><nav class="side" aria-label="Sections"><h1>Weekly money tracker</h1>
+<a data-nav href="#home"><i data-i="home"></i>Home</a><a data-nav href="#income"><i data-i="in"></i>Income</a><a data-nav href="#commitments"><i data-i="receipt"></i>Commitments</a><a data-nav href="#spending"><i data-i="bag"></i>Spending</a><a data-nav href="#planning"><i data-i="flag"></i>Planning</a><a data-nav href="#increment"><i data-i="up"></i>Increment</a>
+<button class="go" data-scan><i data-i="scan"></i><span>Scan receipt</span></button>
+<button class="txt" data-form="settings"><i data-i="sync"></i>Match my bank balance</button><button class="txt" data-bk="open"><i data-i="shield"></i>Backup</button><button class="txt" data-look><i data-i="moon"></i><span>Light mode</span></button></nav>
+<main>
+<div id="state" class="card"><h3 id="sth">Opening your tracker</h3><p id="stp" class="mut">Getting your saved records.</p></div>
+<style>
+#setup{max-width:520px;margin:auto}#setup form{display:grid;gap:16px}
+.hero{display:grid;gap:26px;justify-items:center;align-items:center}.ring{position:relative;width:min(300px,82vw);aspect-ratio:1}.ring svg{width:100%;height:100%;display:block}.ring circle{fill:none;stroke-width:9;stroke:var(--up)}.ring .on{stroke:var(--hot);stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .6s}
+.mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--mut);font-size:15px}.mid strong{color:var(--ink);font-weight:500;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;width:100%;text-align:center;font-size:13px;color:var(--mut)}.days div{display:grid;gap:6px}.days u{display:flex;align-items:end;height:84px;border-radius:9px;background:var(--card);overflow:hidden}.days u i{width:100%;background:var(--mut);border-radius:9px}.days .t{color:var(--ink);font-weight:600}.days .t i{background:var(--hot)}
+@media(min-width:640px){.hero{grid-template-columns:300px minmax(0,1fr);gap:36px}}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}.chips button{flex:none;display:flex;gap:8px;align-items:center;font-weight:500;background:var(--card);padding:6px 14px 6px 6px}.chips .ic{width:34px;height:34px;border-radius:10px}.chips svg{width:18px;height:18px}
+</style>
+<section id="setup" hidden><h2>Start with your balance today</h2><form id="setf" class="card">
+<label>Money in your account now (RM)<input id="set-open" inputmode="decimal" placeholder="0.00" autocomplete="off" required></label>
+<label>Payday, day of the month<input id="set-pay" type="number" min="1" max="31" inputmode="numeric" placeholder="25" required></label>
+<p class="mut sm">Your records stay on this device. Nobody else who opens this app can see them.</p><button class="go">Start tracking</button></form><div class="card" id="inst"><h3>Install it on your phone first</h3><p class="mut" id="inst-p" style="margin-top:4px"></p><button id="inst-b" style="margin-top:12px" hidden>Install app</button></div><button class="txt" data-bk="restore">I have a backup file</button></section>
+<section id="v-home" hidden><div class="card row sp" id="bk-card" hidden><p class="nm">Save a backup. If this phone is lost or the browser data is cleared, your records go with it.</p><button data-bk="save">Save backup</button></div><div class="hero"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="on" id="h-ring" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100 100"/></svg><div class="mid" id="h-mid"></div></div>
+<div style="display:grid;gap:18px;width:100%"><p id="h-note"></p><div class="days" id="h-days"></div></div></div>
+<div class="figs" id="h-figs"></div>
+<div class="row"><button class="go" data-form="spend">Add spending</button><button data-form="income">Add income</button></div>
+<div id="h-quick" hidden><p class="mut sm" style="margin-bottom:6px">Tap to add again today</p><div class="chips" data-chips></div></div>
+<div class="two"><div class="card"><div class="row sp"><h3>To pay before payday</h3><span class="mut sm" id="h-cnt"></span></div><ul class="list" id="h-due"></ul></div><div class="card"><h3>Money still coming</h3><ul class="list" id="h-in"></ul></div></div></section>
+<section id="v-income" hidden><div class="head"><h2>Income</h2><button class="go" data-form="income">Add income</button></div><div class="mth" data-month></div><div class="figs" id="i-figs"></div><div class="card"><ul class="list" id="i-list"></ul></div></section>
+<style>.mth{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:16px;padding:4px}.mth button{font-size:20px;line-height:1;width:48px;padding:0}.mth h3{font-size:16px}.prog{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}</style>
+<section id="v-commitments" hidden><div class="head"><h2>Commitments</h2><button class="go" data-form="commit">Add commitment</button></div><div class="mth" data-month></div><div class="card"><p class="prog" id="c-prog"></p><div class="bar" style="height:12px;margin:14px 0 12px"><i id="c-bar" class="h"></i></div><p id="c-sum" class="mut"></p></div><div class="card"><ul class="list" id="c-list"></ul></div></section>
+<style>.wk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px;margin-top:14px}.wk .ic{width:34px;height:34px;border-radius:10px}.wk .ic svg{width:18px;height:18px}.day{margin-top:18px;font-size:14px;color:var(--mut)}</style>
+<section id="v-spending" hidden><div class="head"><h2>Spending</h2><div class="row"><button data-form="spend">Type it in</button><button class="go" data-scan><span>Scan receipt</span></button></div></div>
+<input type="file" id="scan-file" accept="image/jpeg,image/png,image/webp" hidden>
+<div class="chips" data-chips></div>
+<div class="two"><div class="card"><h3>Week by week</h3><div class="wk" id="s-weeks"></div></div><div class="card"><h3 id="s-cath">By category</h3><div class="wk" id="s-cats"></div></div></div>
+<div class="mth" data-month></div><div class="card"><label>Search this month<input id="s-q" type="search" placeholder="Shop, item or category" style="background:var(--bg)"></label><div id="s-list"></div></div></section>
+<section id="v-planning" hidden><div class="head"><h2>Planning</h2><button class="go" data-form="plan">Add plan</button></div><div class="mth" data-month></div><p id="p-sum" class="mut"></p><div class="card"><ul class="list" id="p-list"></ul></div>
+<div class="head"><h3>Savings goals</h3><button data-form="goal">Add goal</button></div><div class="two" id="g-list"></div></section>
+<style>#r-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;align-items:end}#r-form input,#r-form select{background:var(--bg)}table{width:100%;border-collapse:collapse}td,th{padding:10px 3px;border-top:1px solid var(--line);text-align:right;font-weight:400}td:first-child,th:first-child{text-align:left}thead th{border:0;color:var(--mut);font-size:14px}tr.tot td{font-weight:600;border-top:2px solid var(--hot)}
+dialog{border:0;border-radius:24px;padding:0;background:var(--bg);color:var(--ink);width:min(480px,calc(100vw - 16px));max-height:94vh;outline:1px solid var(--line)}dialog::backdrop{background:#000b}dialog form{padding:20px 20px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}dialog img{max-width:100%;max-height:200px;object-fit:contain;justify-self:center;border-radius:12px}.chk{display:flex;gap:12px;align-items:center;font-size:16px;color:var(--ink);min-height:44px}
+.acts{position:sticky;bottom:0;background:var(--bg);padding:12px 0 16px}
+.money input{font-size:34px;font-weight:600;letter-spacing:-.02em;text-align:center;min-height:66px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad button{font-size:21px;background:var(--card);min-height:46px}
+.pick{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pick legend{font-size:14px;color:var(--mut);padding:0 0 6px}.pick label{position:relative;display:grid;justify-items:center;gap:5px;text-align:center;font-size:13px;line-height:1.15;color:var(--ink);padding:8px 2px;border-radius:14px;background:var(--card);cursor:pointer;align-content:start}.pick input{position:absolute;inset:0;opacity:0;margin:0;min-height:0;height:100%;cursor:pointer}.pick label:has(:checked){outline:2px solid var(--hot)}.pick label:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}.pick .ic{width:36px;height:36px}
+#more>div{padding:14px;display:grid;gap:4px}#more a,#more button{display:flex;gap:14px;align-items:center;min-height:54px;padding:8px 14px;border-radius:14px;color:inherit;text-decoration:none;font-weight:500;background:none;text-align:left}#more [aria-current]{background:var(--up)}#more svg{color:var(--hott)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:112px;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 18px;z-index:20;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#toast button{background:none;padding:6px;text-decoration:underline;text-underline-offset:3px}@media(min-width:900px){#toast{bottom:24px}}</style>
+<section id="v-increment" hidden><h2>Increment and bonus</h2>
+<form id="r-form" class="card">
+<label>Salary now, per month (RM)<input id="r-now" inputmode="decimal" placeholder="0.00"></label>
+<label>Increment<input id="r-inc" inputmode="decimal" placeholder="0"></label>
+<label>Increment is in<select id="r-incu"><option value="p">Percent (%)</option><option value="r">Ringgit (RM)</option></select></label>
+<label>Bonus<input id="r-bon" inputmode="decimal" placeholder="0"></label>
+<label>Bonus is in<select id="r-bonu"><option value="m">Months of new salary</option><option value="r">Ringgit (RM)</option></select></label>
+<label>Your EPF rate (%)<input id="r-epf" inputmode="decimal" value="11"></label>
+<label>Other tax relief a year (RM)<input id="r-rel" inputmode="decimal" placeholder="Spouse, children, insurance"></label>
+<label>Tax year<select id="r-yr"><option value="2027">2027 (from January 2027)</option><option value="2026">2026</option></select></label></form>
+<div id="r-out"></div>
+<p class="mut sm">Estimate for a Malaysian tax resident under 60. SOCSO, EIS and LINDUNG 24 JAM stop rising at RM6,000 salary and are not taken from a bonus. Your payslip may differ by a few ringgit, and by more if your PCB includes earlier months, zakat or other relief.</p></section>
+</main></div>
+<nav class="dock" aria-label="Main"><a data-nav href="#home"><i data-i="home"></i>Home</a><a data-nav href="#commitments"><i data-i="receipt"></i>Commitments</a><button class="scan" data-scan><i data-i="scan"></i><span>Scan</span></button><a data-nav href="#spending"><i data-i="bag"></i>Spending</a><button id="moreb"><i data-i="dots"></i>More</button></nav>
+<dialog id="more" aria-label="More"><div><a data-nav href="#income"><i data-i="in"></i>Income</a><a data-nav href="#planning"><i data-i="flag"></i>Planning</a><a data-nav href="#increment"><i data-i="up"></i>Increment and bonus</a><button data-form="settings"><i data-i="sync"></i>Match my bank balance</button><button data-bk="open"><i data-i="shield"></i>Backup and restore</button><button data-look><i data-i="moon"></i><span>Light mode</span></button><button id="morex" style="justify-content:center">Close</button></div></dialog>
+
+<dialog id="dlg" aria-labelledby="d-t"><form id="d-f" novalidate><h3 id="d-t"></h3><p id="d-n" class="sm mut"></p><img id="d-i" alt="Your receipt" hidden><div id="d-b" style="display:grid;gap:14px"></div><p id="d-e" class="late" role="alert"></p><div class="row sp acts"><button type="button" id="d-x" class="txt">Delete</button><span class="row"><button type="button" id="d-c">Cancel</button><button class="go">Save</button></span></div></form></dialog>
+<dialog id="bk" aria-labelledby="bk-t"><form><h3 id="bk-t">Backup and restore</h3><p id="bk-p" class="mut"></p><div class="row acts" id="bk-a"><button type="button" class="go" data-bk="save">Save backup</button><button type="button" data-bk="restore">Restore from a file</button><button type="button" class="txt" data-bk="close">Close</button></div><div class="row acts" id="bk-c" hidden><button type="button" class="go" data-bk="yes">Replace my records</button><button type="button" data-bk="close">Cancel</button></div></form></dialog><input type="file" id="bk-file" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden></div>
+<script src="store.js"></script><script src="receipt.js"></script><script src="app.js"></script></body></html>
