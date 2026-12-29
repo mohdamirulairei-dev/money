@@ -1,5 +1,5 @@
 // Keeps the app working without internet. Change VERSION whenever files change.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'receipt.js', 'manifest.webmanifest', 'geist.woff2', '192.png', '180.png'];
 const HEAVY = ['tesseract.min.js', 'worker.min.js', 'eng.traineddata.gz'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(vendor ? 'vendor' : VERSION);
     if (vendor) { const hit = await caches.match(e.request); if (hit) return hit; }
-    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; }
+    try { const r = await fetch(e.request, vendor ? undefined : { cache: 'no-cache' }); if (r.ok) c.put(e.request, r.clone()); return r; }
     catch (err) { const hit = await caches.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await caches.match('index.html')); if (hit) return hit; throw err; }
   })());
 });
