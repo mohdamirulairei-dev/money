@@ -18,7 +18,7 @@ try{if(localStorage.getItem('look')==='light')root.dataset.mode='light'}catch{}
 document.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>{root.dataset.mode=isLight()?'dark':'light';try{localStorage.setItem('look',root.dataset.mode)}catch{}lookLabel()});lookLabel();
 
 /* storage */
-const say=(m,...acts)=>{const t=$('toast');($('bill').open?$('bill'):document.body).append(t);t.innerHTML='';const s=document.createElement('span');s.textContent=m;t.append(s);acts.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{t.hidden=true;f()};t.append(b)});t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,9000)};
+const say=(m,...acts)=>{const t=$('toast');(['bill','grp'].map($).find(x=>x.open)||document.body).append(t);t.innerHTML='';const s=document.createElement('span');s.textContent=m;t.append(s);acts.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{t.hidden=true;f()};t.append(b)});t.hidden=false;clearTimeout(tt);t.onclick=()=>t.hidden=true;tt=setTimeout(()=>t.hidden=true,acts.length?6000:2500)};
 const run=f=>{const p=chain.then(f);chain=p.catch(e=>say(e?.name==='QuotaExceededError'?'Not saved. This device is out of space.':'Not saved. Close the app, open it again and retry.'));return p.then(()=>true,()=>false)};
 const put=(id,d)=>run(()=>col.doc(id).set(d)),del=id=>run(()=>col.doc(id).delete());
 const all=k=>[...docs].filter(([,d])=>d.k===k).map(([id,d])=>({id,...d}));
@@ -34,7 +34,7 @@ const nextPay=()=>{const t=today(),m=t.slice(0,7),a=dayIn(m,S().payday);return a
 const payOn=(d,k)=>{let m=d.slice(0,7);if(dayIn(m,S().payday)>d)m=addM(m,-1);return dayIn(addM(m,k),S().payday)};
 const base=()=>payOn(S().date,0),cycle=k=>[payOn(today(),k),payOn(today(),k+1)];
 const dueIn=(a,b)=>{const l=[];for(let m=a.slice(0,7);m<=b.slice(0,7);m=addM(m,1))l.push(...occ(m).filter(x=>x.due>=a&&x.due<b));return l};
-let cyc=0;
+let cyc=0,showPaid=false;
 // plans that repeat every day or week; a tick is a spending entry with a matching id
 const repeats=()=>all('plan').filter(p=>['daily','weekdays','weekly'].includes(p.rep)),tickId=(p,key)=>'pl_'+p.id+'_'+key,ticked=()=>new Set(spends().map(x=>x.id));
 const byDay=p=>p.rep!=='weekly',offDay=(p,d)=>p.rep==='weekdays'&&[0,6].includes(D(d).getDay());
@@ -73,17 +73,20 @@ home(){const c=calc(),who=S().name,t=today(),over=c.left<0,none=c.safe<=0&&c.lef
  $('h-figs').innerHTML=[['In your account',RM(c.bal)],['Commitments still to pay','- '+RM(c.bills),c.bills],['Plans','- '+RM(c.pl),c.pl]].filter(x=>x.length<3||x[2]).map(([l,v])=>`<li><span class="nm">${l}</span><span class="amt">${v}</span></li>`).join('')+`<li class="tot"><span class="nm">Left until payday</span><span class="amt ${c.safe<0?'late':'hi'}">${RM(c.safe)}</span></li>`;
  const reps=repeats().filter(p=>p.start<=t&&!(byDay(p)&&offDay(p,t)));$('h-today').hidden=!reps.length;$('h-rep').innerHTML=reps.map(p=>repRow(p,ticked(),0)).join('');
  $('h-cnt').textContent=c.due.length?`${c.due.length} left`:'';
- $('h-due').innerHTML=li(c.due.slice(0,4).map(o=>row(o,t)),all('commit').length?'All paid. Nothing left before payday.':'Add your commitments and they will show here.');$('h-all').hidden=c.due.length<5;$('h-all').textContent=`See all ${c.due.length}`;
+ const ents=entries(c.due);$('h-due').innerHTML=li(ents.slice(0,4).map(e=>entry(e,`<span class="${e.due<=t?'late':''}">${e.due<t?'Late, was due '+nice(e.due):e.due===t?'Due today':'Due '+nice(e.due)}</span>`)),all('commit').length?'All paid. Nothing left before payday.':'Add your commitments and they will show here.');$('h-all').hidden=ents.length<5;$('h-all').textContent=`See all ${c.due.length}`;
  $('h-inc').hidden=!all('income').some(i=>!i.got);
  $('h-in').innerHTML=li(all('income').filter(i=>!i.got).sort((a,b)=>a.date<b.date?-1:1).map(incRow),'Nothing waiting. Claims you have not been paid for show here.');chips()},
 income(){const a=all('income').filter(i=>i.date.startsWith(month)).sort((x,y)=>x.date<y.date?1:-1),t=k=>a.filter(i=>i.got&&(k?i.kind===k:1)).reduce((s,i)=>s+i.amt,0);
  $('i-figs').innerHTML=[['Received',t(),1],['Salary',t('Salary')],['Claims',t('Claim')],['Commission',t('Commission')]].map(([l,v,h])=>`<div>${l}<b class="${h?'hi':''}">${RM(v)}</b></div>`).join('');
  $('i-list').innerHTML=li(a.map(incRow),`No income in ${mon(month)} yet.`)},
 commitments(){const t=today(),[a,b]=cycle(cyc),o=[...(cyc?[]:dueIn(base(),a).filter(x=>!x.pay)),...dueIn(a,b)].sort((x,y)=>!!x.pay-!!y.pay||(x.due<y.due?-1:1)),orph=all('pay').filter(p=>p.date>=a&&p.date<b&&!docs.get(p.id.slice(4,-8))),paid=o.filter(x=>x.pay).reduce((s,x)=>s+x.pay.amt,0)+orph.reduce((s,p)=>s+p.amt,0),un=o.filter(x=>!x.pay).reduce((s,x)=>s+x.c.amt,0),np=o.filter(x=>x.pay).length+orph.length,n=o.length+orph.length,ex=R(o.reduce((s,y)=>s+extra(y.pay),0));
- $('c-cyc').innerHTML=`<button data-cyc="-1" aria-label="Previous pay period">‹</button><h3>${nice(a)} to ${nice(add(b,-1))}</h3><button data-cyc="1" aria-label="Next pay period">›</button>`;
- $('c-prog').innerHTML=n?np===n?'All paid. Well done.':`<span class="hi">${np} of ${n}</span> paid`:'Nothing to pay';$('c-bar').style.width=(n?np/n*100:0)+'%';
- $('c-sum').innerHTML=`<b style="color:var(--ink)">${RM(un)}</b> still to pay, ${RM(paid)} paid.${ex?` You paid ${RM(Math.abs(ex))} ${ex>0?'more':'less'} than planned.`:''}`;
- $('c-list').innerHTML=li([...o.map(x=>row(x,t)),...orph.map(p=>`<li class="done"><input type="checkbox" class="tick" checked data-pay="${E(p.id)}" aria-label="${E(p.name)} paid">${tile(billIcon(p.name))}<span class="nm"><b>${E(p.name)}</b><small>Paid ${nice(p.date)}, commitment deleted</small></span><span class="amt">${RM(p.amt)}</span></li>`)],'No commitments in this pay period. Add house, car, phone and other bills once, and they come back every month.')},
+ $('c-cyc').innerHTML=`<button data-cyc="-1" aria-label="Previous pay period">‹</button><span>${nice(a)} to ${nice(add(b,-1))}</span><button data-cyc="1" aria-label="Next pay period">›</button>`;
+ $('c-top').hidden=!n;$('c-prog').textContent=un?RM(un):'All paid';$('c-bar').style.width=(n?np/n*100:0)+'%';
+ $('c-sum').textContent=`${un?'left to pay, ':''}${np} of ${n} done${ex?`. You paid ${RM(Math.abs(ex))} ${ex>0?'more':'less'} than planned`:''}`;
+ const left=o.filter(x=>!x.pay),todo=entries(left),late=todo.filter(x=>x.due<t),next=todo.filter(x=>x.due>=t),group=(h,l,cls)=>`<h3 class="${cls||''}">${h}</h3><ul class="list">${l.map(x=>entry(x)).join('')}</ul>`;
+ $('c-list').innerHTML=n?[...new Set(late.map(x=>x.due))].map(d=>group('Late, was due '+nice(d),late.filter(x=>x.due===d),'late')).join('')+[...new Set(next.map(x=>x.due))].map(d=>group(d===t?'Due today':'Due '+nice(d),next.filter(x=>x.due===d),d===t?'late':'')).join(''):'<p class="mut">No commitments in this pay period. Add house, car, phone and other bills once, and they come back every month.</p>';
+ $('c-list').hidden=!!n&&!todo.length;$('c-done').hidden=!np;$('c-dt').innerHTML=`<span class="nm">Paid (${np})</span><span>${RM(paid)}</span><span aria-hidden="true">${showPaid?'−':'+'}</span>`;$('c-dt').setAttribute('aria-expanded',showPaid);$('c-dl').hidden=!showPaid;
+ $('c-dl').innerHTML=o.filter(x=>x.pay).map(x=>line(x,nice(x.pay.date)+extraText(extra(x.pay)))).join('')+orph.map(p=>`<li class="done"><input type="checkbox" class="tick" checked data-pay="${E(p.id)}" aria-label="${E(p.name)} paid"><span class="nm">${E(p.name)}<small>${nice(p.date)}, commitment deleted</small></span><span class="amt">${RM(p.amt)}</span></li>`).join('')},
 spending(){const a=spends(),q=$('s-q').value.trim().toLowerCase(),t=today(),w0=weekOf(t),wk=[];for(let i=5;i>=0;i--){const w=add(w0,-7*i);wk.push([w,a.filter(x=>x.date>=w&&x.date<add(w,7)).reduce((s,x)=>s+x.amt,0)])}
  const mx=Math.max(1,...wk.map(x=>x[1]));$('s-weeks').innerHTML=wk.map(([w,v])=>`<span>${w===w0?'This week':'From '+nice(w)}</span><div class="bar"><i class="${w===w0?'h':''}" style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b>`).join('');
  const mth=a.filter(x=>x.date.startsWith(month)),c=CATS.map(k=>[k,mth.filter(x=>x.cat===k).reduce((s,x)=>s+x.amt,0)]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]);
@@ -100,8 +103,15 @@ const repRow=(p,has,full)=>{const t=today(),day=byDay(p),key=day?t:weekOf(t),on=
  const strip=full&&day?`<div class="wkd" style="grid-template-columns:repeat(${p.rep==='weekdays'?5:7},1fr)">${(p.rep==='weekdays'?[0,1,2,3,4]:[0,1,2,3,4,5,6]).map(i=>{const d=add(weekOf(t),i),off=d>t||d<p.start;return`<label>${'MTWTFSS'[i]}<input type="checkbox" class="tick" data-rep="${E(p.id)}" data-key="${d}" ${has.has(tickId(p,d))?'checked':''} ${off?'disabled':''} aria-label="${E(p.name)}, ${nice(d)}"></label>`}).join('')}</div>`:'';
  return`<li class="${on&&!strip?'done':''}" style="flex-wrap:wrap">${strip?'':`<input type="checkbox" class="tick" data-rep="${E(p.id)}" data-key="${key}" ${on?'checked':''} ${p.start>t?'disabled':''} aria-label="${E(p.name)} ${day?'today':'this week'}">`}<button class="bill" data-form="${full?'plan':'rep'}" data-arg="${E(full?p.id:p.id+'|'+key)}">${cat(p.cat)}<span class="nm"><b>${E(p.name)}</b><small>${strip?(p.rep==='weekdays'?'Monday to Friday':'Every day'):on?'Done'+(extraText(R(x.amt-(x.pamt||x.amt)))||', '+nice(x.date)):day?'Today':'This week'}</small></span><span class="amt">${RM(x&&!strip?x.amt:p.amt)}</span></button>${strip}</li>`};
 const saved=g=>R(Object.values(g.moves||{}).filter(Boolean).reduce((s,m)=>s+m.amt,0));
-const row=(o,t)=>{const n=gap(t,o.due),w=o.pay?'Paid '+nice(o.pay.date)+extraText(extra(o.pay)):n<0?`Late, was due ${nice(o.due)}`:n===0?'Due today':'Due '+nice(o.due);
- return`<li class="${o.pay?'done':''}"><input type="checkbox" class="tick" data-pay="${E(o.pid)}" data-c="${E(o.c.id)}" data-m="${o.m}" ${o.pay?'checked':''} aria-label="${E(o.c.name)} paid"><button class="bill" data-bill="${E(o.pid)}">${tile(billIcon(o.c.name))}<span class="nm"><b>${E(o.c.name)}</b><small class="${!o.pay&&n<=0?'late':''}">${w}</small></span><span class="amt">${RM(o.pay?o.pay.amt:o.c.amt)}</span></button></li>`};
+const line=(x,sub)=>`<li class="${x.pay?'done':''}"><input type="checkbox" class="tick" data-pay="${E(x.pid)}" data-c="${E(x.c.id)}" data-m="${x.m}" ${x.pay?'checked':''} aria-label="${E(x.c.name)} paid"><button class="bill" data-bill="${E(x.pid)}"><span class="nm">${E(x.c.name)}${sub?`<small>${sub}</small>`:''}</span><span class="amt">${RM(x.pay?x.pay.amt:x.c.amt)}</span></button></li>`;
+// bills going to the same account become one transfer
+const acct=c=>String(c.acc||'').replace(/[\s-]/g,'');let groups=new Map();
+const entries=l=>{const m=new Map();groups=new Map();l.forEach(x=>{const k=acct(x.c);if(k)m.set(k,[...(m.get(k)||[]),x])});const out=[];l.forEach(x=>{const k=acct(x.c),g=m.get(k);if(!k||g.length<2)out.push({due:x.due,x});else if(!groups.has(k)){const e={due:g.reduce((d,y)=>y.due<d?y.due:d,x.due),k,xs:g,bank:g.map(y=>y.c.bank).find(Boolean)||'Bank',amt:R(g.reduce((t,y)=>t+y.c.amt,0))};groups.set(k,e);out.push(e)}});return out.sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:0)};
+const entry=(e,sub)=>e.x?line(e.x,sub):`<li><input type="checkbox" class="tick" data-gpay="${E(e.k)}" aria-label="${E(e.bank)} transfer paid, ${e.xs.length} bills"><button class="bill" data-group="${E(e.k)}"><span class="nm">${E(e.bank)} transfer<small>${sub?sub+'<br>':''}${E(e.xs.map(y=>y.c.name).join(', '))}</small></span><span class="amt">${RM(e.amt)}</span></button></li>`;
+let grp=null;
+function drawGroup(){const e=groups.get(grp);if(!e){if($('grp').open)$('grp').close();return}
+ $('g-t').textContent=e.bank+' transfer';$('g-a').textContent=RM(e.amt);$('g-no').textContent=e.xs[0].c.acc;$('g-l').innerHTML=e.xs.map(x=>line(x)).join('');$('g-pay').textContent=`Mark all ${e.xs.length} as paid`}
+const payGroup=async k=>{const e=groups.get(k);if(!e)return;const d=today(),done=[];for(const x of e.xs)if(await put(x.pid,{k:'pay',m:x.m,name:x.c.name,amt:x.c.amt,plan:x.c.amt,date:d}))done.push(x.pid);draw();if(done.length===e.xs.length)say(`${e.bank} transfer paid, ${RM(e.amt)}.`,['Undo',async()=>{for(const p of done)await del(p)}])};
 const extra=p=>p?.plan==null?0:R(p.amt-p.plan),extraText=n=>n?`, ${RM(Math.abs(n))} ${n>0?'more':'less'} than planned`:'';
 const incRow=i=>`<li>${tile(KI[i.kind]||"in")}<button class="ed nm" data-form="income" data-arg="${E(i.id)}"><b>${E(i.name||i.kind)}</b><small>${E(i.kind)}, ${i.got?'received '+nice(i.date)+(i.date<S().date&&!i.count?', already in your starting balance':''):(i.kind==='Claim'?'submitted ':'expected ')+nice(i.date)}</small></button><span class="amt">${RM(i.amt)}</span>${i.got?'':`<button data-got="${E(i.id)}">Received</button>`}</li>`;
 
@@ -170,25 +180,31 @@ function showBill(pid){const c=docs.get(pid.slice(4,-8)),p=docs.get(pid);if(!c)r
  $('b-acc').hidden=!(c.acc||c.bank);$('b-bank').textContent=c.bank||'Account number';$('b-no').textContent=c.acc||'';$('b-c1').hidden=!c.acc;$('b-add').hidden=!!(c.acc||c.bank);
  $('b-c1').dataset.c=$('b-c2').dataset.c=pid.slice(4,-8);$('b-pay').textContent=p?'Mark as not paid':'Mark as paid';$('b-pay').className=p?'':'go';$('b-dif').textContent=p?'Change amount paid':'Paid a different amount';$('bill').showModal()}
 const payBill=(pid,on,after)=>{const cid=pid.slice(4,-8),m=pid.slice(-7),s=S();
- if(on){const c=docs.get(cid),rec={k:'pay',m,name:c.name,amt:c.amt,plan:c.amt,date:today()};put(pid,rec).then(ok=>{if(!ok)return after?.();const a=[['Undo',()=>del(pid)]];if(dayIn(m,c.day)<payOn(s.date,1))a.push(['Paid before I started this app',()=>put(pid,{...rec,date:add(s.date,-1)})]);say(`${c.name} paid.`,...a)})}
+ if(on){const c=docs.get(cid),rec={k:'pay',m,name:c.name,amt:c.amt,plan:c.amt,date:today()};put(pid,rec).then(ok=>{if(!ok)return after?.();const a=[['Undo',()=>del(pid)]];if(s.date===today())a.push(['Paid before I started this app',()=>put(pid,{...rec,date:add(s.date,-1)})]);say(`${c.name} paid.`,...a)})}
  else{const{...o}=docs.get(pid);del(pid).then(ok=>ok?say(`${o.name} is unpaid again.`,['Undo',()=>put(pid,o)]):after?.())}};
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();return ok}}
 /* events */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if($('more').open&&b.id!=='moreb')$('more').close();
  if(d.key){const i=$('f-amt'),v=i.value;if(d.key==='del')i.value=v.slice(0,-1);else if(!(d.key==='.'&&v.includes('.'))&&!/\.\d\d$/.test(v)&&v.length<10)i.value=(v==='0'&&d.key!=='.'?'':v)+d.key;return}
+ if(b.id==='c-dt'){showPaid=!showPaid;draw();return}
  if(d.cyc){cyc+=+d.cyc;draw();return}
- if(d.bill){showBill(d.bill);return}
+ if(d.bill){if($('grp').open)$('grp').close();showBill(d.bill);return}
+ if(d.group){grp=d.group;drawGroup();$('grp').showModal();return}
+ if(b.id==='g-x'){$('grp').close();return}
+ if(b.id==='g-pay'){const k=grp;$('grp').close();payGroup(k);return}
+ if(d.gcopy){const e=groups.get(grp),n=acct(e.xs[0].c);copyText(d.gcopy==='acc'?n:[e.bank,n,'RM '+e.amt.toFixed(2)].join('\n')).then(ok=>say(ok?(d.gcopy==='acc'?'Account number copied.':'Bank, account number and total copied.'):'Could not copy. Press and hold the number to copy it.'));return}
  if(b.closest('#bill')&&!d.copy){const id=bill,on=!docs.get(id);$('bill').close();if(b.id==='b-pay')payBill(id,on);else if(b.id==='b-dif')open('paid',id);else if(b.id==='b-edit'||b.id==='b-add')open('commit',id.slice(4,-8));return}
  if(d.copy){const c=docs.get(d.c),n=String(c.acc||'').replace(/[\s-]/g,'');copyText(d.copy==='acc'?n:[c.name,c.bank,n,'RM '+c.amt.toFixed(2)].filter(Boolean).join('\n')).then(ok=>say(!ok?'Could not copy. Press and hold the number to copy it.':d.copy==='acc'?`Account number copied.`:'Name, bank, account number and amount copied.'));return}
  if(d.q){const{n,id,claim,...x}=quick[d.q],i=nid('x'),t=today();putS(t.slice(0,7),i,{...x,claim:false,date:t,at:Date.now()}).then(ok=>ok&&say(`${x.name} ${RM(x.amt)} added.`,['Undo',()=>putS(t.slice(0,7),i,null)]));return}
  if('scan'in d)$('scan-file').click();else if(d.form)open(d.form,d.arg);else if(d.step){month=addM(month,+d.step);draw()}
  else if(d.got){const{...o}=docs.get(d.got);put(d.got,{...o,got:true,date:today()}).then(ok=>ok&&say(`${RM(o.amt)} added to your balance.`,['Undo',()=>put(d.got,o)]))}});
 document.addEventListener('change',e=>{const d=e.target.dataset;
- if(d.pay)payBill(d.pay,e.target.checked,draw);
+ if(d.gpay)payGroup(d.gpay);
+ else if(d.pay)payBill(d.pay,e.target.checked,draw);
  else if(d.rep){const p={id:d.rep,...docs.get(d.rep)},id=tickId(p,d.key);if(e.target.checked){const date=byDay(p)?d.key:today(),m=date.slice(0,7);putS(m,id,{amt:p.amt,name:p.name,cat:p.cat,date,claim:false,at:Date.now(),plan:p.id,pamt:p.amt}).then(ok=>ok?say(`${p.name} ${RM(p.amt)} added to Spending.`,['Undo',()=>putS(m,id,null)],['Different amount',()=>open('rep',p.id+'|'+d.key)]):draw())}
   else{const{id:i,...x}=spends().find(s=>s.id===id),m=x.date.slice(0,7);putS(m,id,null).then(ok=>ok?say(`${p.name} taken out of Spending.`,['Undo',()=>putS(m,id,x)]):draw())}}
  else if(d.plan){const{...o}=docs.get(d.plan);put(d.plan,{...o,done:e.target.checked,date:e.target.checked?today():''}).then(ok=>ok?say(e.target.checked?'Marked as paid.':'Back in your plans.',['Undo',()=>put(d.plan,o)]):draw())}});
-$('s-q').oninput=()=>V.spending();$('moreb').onclick=()=>$('more').showModal();$('more').onclick=e=>{if(e.target===$('more')||e.target.closest('a'))$('more').close()};
+['bill','grp'].forEach(i=>$(i).addEventListener('close',()=>{if($(i).contains($('toast')))document.body.append($('toast'))}));$('s-q').oninput=()=>V.spending();$('moreb').onclick=()=>$('more').showModal();$('more').onclick=e=>{if(e.target===$('more')||e.target.closest('a'))$('more').close()};
 $('setf').onsubmit=e=>{e.preventDefault();const n=num($('set-open').value),d=+$('set-pay').value;if($('set-open').value.trim()===''||Number.isNaN(n))return say('Type your balance as a number.');put('settings',{k:'settings',v:2,name:$('set-name').value.trim(),open:n,date:today(),payday:Math.round(d)})};
 
 function draw(){const s=S(),t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'home',up=ready||s;
@@ -197,7 +213,7 @@ function draw(){const s=S(),t=TABS.includes(location.hash.slice(1))?location.has
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=a.hash==='#'+t;if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  TABS.forEach(k=>$('v-'+k).hidden=!s||k!==t);if(!s)return;
  const bk=lastBk();$('bk-card').hidden=docs.size<8||(bk&&gap(bk,today())<30);
- document.querySelectorAll('[data-month]').forEach(m=>m.innerHTML=`<button data-step="-1" aria-label="Previous month">‹</button><h3>${mon(month)}</h3><button data-step="1" aria-label="Next month">›</button>`);V[t]()}
+ document.querySelectorAll('[data-month]').forEach(m=>m.innerHTML=`<button data-step="-1" aria-label="Previous month">‹</button><h3>${mon(month)}</h3><button data-step="1" aria-label="Next month">›</button>`);V[t]();if($('grp').open)drawGroup()}
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
 let shown=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shown!==today()){shown=today();draw()}});
 
