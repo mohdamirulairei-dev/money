@@ -1,5 +1,5 @@
 // Keeps the app working without internet. Change VERSION whenever files change.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'receipt.js', 'manifest.webmanifest', 'jakarta.woff2', '192.png', '180.png'];
 const HEAVY = ['tesseract.min.js', 'worker.min.js', 'eng.traineddata.gz'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
